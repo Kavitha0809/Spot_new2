@@ -23,7 +23,8 @@ function App() {
         <Route path="/sixth" element={<Sixth />} />
         <Route path="/seventh" element={<Seventh />} />
         <Route path="/eighth" element={<Eighth />} />
-        <Route path="/ninth" element={<Ninth />} /> 
+        <Route path="/ninth" element={<Ninth />} />
+        <Route path="/" element={<First />} />
       </Routes>
     </BrowserRouter>
   );

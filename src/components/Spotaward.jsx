@@ -3,6 +3,7 @@ import SpotAwardForm from "./SpotAwardForm.jsx";
 import QuotaDetails from "./QuotaDetails.jsx";
 import QuotaTableRow from "./QuotaTableRow.jsx";
 import notesIcon from "../assets/svg/notesicon.svg";
+import useSpotAward from "../hooks/useSpotAward.js";
 
 const defaultData = {
   SpotAwardRequest: {
@@ -111,15 +112,53 @@ function SpotAwardRow({ row, isSelected, onSelect }) {
   );
 }
 
-const SpotAwardRequest = ({ data = defaultData, onSelectionChange }) => {
+const SpotAwardRequest = ({ 
+  data = defaultData, 
+  onSelectionChange, 
+  initiatorMEmpID = "EMP001", 
+  selectedMGID = "MGR001" 
+}) => {
   console.log("SpotAwardRequest component rendering");
+
+  const { 
+    quotaData, 
+    getQuotaDetails, 
+    getQuotaByDepartment, 
+    loading, 
+    error 
+  } = useSpotAward();
 
   const initialRows = useMemo(
     () => data?.SpotAwardRequest?.QuotaDetails ?? [],
     [data]
   );
+  
   const [rows, setRows] = useState(initialRows);
   const [clickCount, setClickCount] = useState(0);
+
+  // Update rows with API data when available
+  useEffect(() => {
+    if (quotaData && Array.isArray(quotaData)) {
+      // Map API data to the expected structure
+      const apiRows = quotaData.map((item, index) => ({
+        DepartmentName: item.DepartmentName || item.department || `Department ${index + 1}`,
+        HeadCount: item.HeadCount || item.headCount || 0,
+        AwardAllowed: item.AwardAllowed || item.awardAllowed || 0,
+        AwardInPipeline: item.AwardInPipeline || item.awardInPipeline || 0,
+        AwardIssued: item.AwardIssued || item.awardIssued || 0,
+        AwardBalance: item.AwardBalance || item.awardBalance || 0,
+        Selected: index === 0, // Select first department by default
+      }));
+      setRows(apiRows);
+    }
+  }, [quotaData]);
+
+  // Load quota data on component mount
+  useEffect(() => {
+    if (initiatorMEmpID) {
+      getQuotaDetails(initiatorMEmpID);
+    }
+  }, [initiatorMEmpID, getQuotaDetails]);
 
   const selectedDepartmentName = useMemo(() => {
     const selected = rows.find((r) => r.Selected);
@@ -163,19 +202,30 @@ const SpotAwardRequest = ({ data = defaultData, onSelectionChange }) => {
       alert("Please fill the form before submitting.");
       return;
     }
-    const { employeeName, justification } = formData;
+    const { employeeName, justification, apiResult, selectedEmployee } = formData;
     if (!employeeName?.trim() || !justification?.trim()) {
       alert("Employee Name and Justification are required.");
       return;
     }
+    
     console.log("Submitted Spot Award Request", {
       department: selectedDepartmentName,
       employeeName: employeeName.trim(),
       justification: justification.trim(),
+      apiResult,
+      selectedEmployee,
+      initiatorMEmpID,
+      selectedMGID
     });
-    alert(
-      `Spot Award Request submitted successfully!\n\nDepartment: ${selectedDepartmentName}\nEmployee: ${employeeName}\nJustification: ${justification}`
-    );
+    
+    // Enhanced success message with API integration details
+    let successMessage = `Spot Award Request submitted successfully!\n\nDepartment: ${selectedDepartmentName}\nEmployee: ${employeeName}\nJustification: ${justification}`;
+    
+    if (apiResult) {
+      successMessage += `\n\nSubmission ID: ${apiResult.submissionId || 'Generated'}`;
+    }
+    
+    alert(successMessage);
   }
 
   return (
@@ -202,7 +252,11 @@ const SpotAwardRequest = ({ data = defaultData, onSelectionChange }) => {
           <img src={notesIcon} alt="Note" style={{ width: 28, height: 28 }} />
         </div>
 
-        <QuotaDetails />
+        <QuotaDetails 
+          empId={initiatorMEmpID} 
+          depMGID={selectedMGID} 
+          year={new Date().getFullYear()} 
+        />
 
         <div style={ui.tableWrapper}>
           <table style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -228,10 +282,41 @@ const SpotAwardRequest = ({ data = defaultData, onSelectionChange }) => {
               ))}
             </tbody>
           </table>
+          
+          {/* Loading state for quota table */}
+          {loading && (
+            <div style={{
+              textAlign: 'center',
+              padding: '20px',
+              color: '#666',
+              fontStyle: 'italic'
+            }}>
+              Loading quota information...
+            </div>
+          )}
+          
+          {/* Error state for quota table */}
+          {error && (
+            <div style={{
+              textAlign: 'center',
+              padding: '20px',
+              color: '#dc2626',
+              backgroundColor: '#fef2f2',
+              border: '1px solid #fecaca',
+              borderRadius: '6px',
+              margin: '10px'
+            }}>
+              Error loading quota data: {error}
+            </div>
+          )}
         </div>
 
         <div style={{ marginTop: 24 }}>
-          <SpotAwardForm onSubmit={handleSubmit} />
+          <SpotAwardForm 
+            onSubmit={handleSubmit} 
+            initiatorMEmpID={initiatorMEmpID}
+            selectedMGID={selectedMGID}
+          />
         </div>
       </div>
     </div>
